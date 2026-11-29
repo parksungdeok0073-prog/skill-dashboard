@@ -36,6 +36,17 @@ button:hover{border-color:var(--acc)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 #count{color:var(--sub);font-size:13px;padding:2px 20px}
+#cathead{display:none;position:sticky;top:0;z-index:5;margin:6px 20px 0;padding:12px 14px;border-radius:12px;background:#16204a;border:1px solid var(--acc);align-items:center;gap:10px;justify-content:space-between}
+#cathead.on{display:flex}
+#cathead b{font-size:18px}#cathead .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+.cpy{padding:5px 10px;font-size:12px;border-radius:8px;background:#1d2a55;border-color:#2f3f7a;white-space:nowrap}
+.cpy:hover{background:var(--acc)}
+#grid.catmode{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+#grid.catmode .card p{-webkit-line-clamp:2}
+#cathead button{white-space:nowrap}
+@media(max-width:720px){#cathead{margin:6px 14px 0}}
+
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding:8px 20px 80px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;position:relative}
 .card:hover{border-color:var(--acc)}
@@ -96,6 +107,7 @@ button:hover{border-color:var(--acc)}
  <div class="chips" id="cats"></div>
  <div class="chips" id="filters"></div>
 </div>
+<div id="cathead"><div><span class="dot" id="catdot"></span><b id="cattitle"></b><div class="small" id="catsub" style="margin-top:3px">카드를 누르면 자세히, 📋 복사로 프롬프트를 바로 복사해요</div></div><button onclick="setCat(fCat)">✕ 전체 보기</button></div>
 <div id="count"></div>
 <div id="grid"></div>
 <div id="shade" onclick="closePanel()"></div>
@@ -161,16 +173,25 @@ function renderChips(){
  $("#filters").innerHTML=hs.length>1?`<span class="chip ${!fHost?"on":""}" data-h="">모든 컴퓨터</span>`+hs.map(h=>`<span class="chip ${fHost===h?"on":""}" data-h="${esc(h)}">💻 ${esc(h)}</span>`).join(""):"";
  $("#filters").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{fHost=e.dataset.h||null;render()})}
 
-function setCat(c){fCat=(fCat===c)?null:c;render();if(window.highlight)highlight(fCat)}
+function setCat(c){fCat=(!c||fCat===c)?null:c;
+ if(fCat){fIds=null;fMode=null;fHost=null;$("#q").value="";if(location.search)history.replaceState(null,"",location.pathname)}
+ render();if(window.highlight)highlight(fCat);
+ if(fCat)setTimeout(()=>window.scrollTo({top:$("#cathead").getBoundingClientRect().top+scrollY-8,behavior:"auto"}),30)}
 
 function renderGrid(){
  const list=filtered();
+ const ch=$("#cathead");ch.classList.toggle("on",!!fCat);$("#grid").classList.toggle("catmode",!!fCat);
+ if(fCat){$("#cattitle").textContent=`${fCat} · ${list.length}개`;$("#catdot").style.background=COLORS[fCat]||"#999"}
  $("#count").innerHTML=(fIds?`<span class="tag" style="background:#1d3a7a;color:#fff">🔎 작업 추천 스킬 ${fIds.size}개</span> <button onclick="clearIds()" style="padding:3px 8px;font-size:12px">전체 보기</button> `:"")+esc(`${list.length}개 표시`+(fCat?` · ${fCat}`:"")+($("#q").value?` · "${$("#q").value}" 검색`:""));
  $("#grid").innerHTML=list.map(s=>{const st=state.status[s.name];return `<div class="card" data-n="${esc(s.name)}">
   <button class="star ${state.fav[s.name]?"on":""}" data-f="${esc(s.name)}" title="즐겨찾기">★</button>
   <h3>${esc(s.name)}</h3><p>${esc(s.desc_ko||s.description)}</p>
-  <div class="meta"><span class="tag" style="color:${COLORS[s.category]}">${esc(s.category)}</span>${st?`<span class="tag st-${st.replace(/ /g,"")}">${st}</span>`:""}${state.copies[s.name]?`<span class="tag">복사 ${state.copies[s.name]}</span>`:""}${state.memo[s.name]?`<span class="tag">📝 메모</span>`:""}<span class="tag">${esc((s.sources||[]).join("·"))}</span></div></div>`}).join("")||`<p class="small" style="padding:20px">찾는 스킬이 없어요. 다른 말로 검색해 보세요.</p>`;
- $("#grid").querySelectorAll(".card").forEach(e=>e.onclick=ev=>{if(ev.target.dataset.f){toggleFav(ev.target.dataset.f);return}openPanel(e.dataset.n)})}
+  <div class="meta"><span class="tag" style="color:${COLORS[s.category]}">${esc(s.category)}</span>${st?`<span class="tag st-${st.replace(/ /g,"")}">${st}</span>`:""}${state.copies[s.name]?`<span class="tag">복사 ${state.copies[s.name]}</span>`:""}${state.memo[s.name]?`<span class="tag">📝 메모</span>`:""}<span class="tag">${esc((s.sources||[]).join("·"))}</span></div>
+  <div class="row"><span class="small">${state.copies[s.name]?"":""}</span><button class="cpy" data-c="${esc(s.name)}">📋 프롬프트 복사</button></div></div>`}).join("")||`<p class="small" style="padding:20px">찾는 스킬이 없어요. 다른 말로 검색해 보세요.</p>`;
+ $("#grid").querySelectorAll(".card").forEach(e=>e.onclick=ev=>{if(ev.target.dataset.f){toggleFav(ev.target.dataset.f);return}if(ev.target.classList.contains("cpy")){quickCopy(ev.target.dataset.c);return}openPanel(e.dataset.n)})}
+async function quickCopy(n){const s=SK.find(x=>x.name===n);if(!s)return;
+ try{await navigator.clipboard.writeText(s.prompt)}catch(e){const t=document.createElement("textarea");t.value=s.prompt;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove()}
+ state.copies[n]=(state.copies[n]||0)+1;state.total=(state.total||0)+1;save();toast("복사했어요! 클로드에 붙여 넣으세요");renderGrid()}
 
 function render(){renderStats();renderChips();renderGrid()}
 function toggleFav(n){state.fav[n]=!state.fav[n];if(!state.fav[n])delete state.fav[n];save();renderGrid();if(cur===n)openPanel(n)}
@@ -214,6 +235,7 @@ function clearIds(){fIds=null;history.replaceState(null,"",location.pathname);re
 {const u=new URLSearchParams(location.search);
  if(u.get("ids")){fIds=new Set(u.get("ids").split(",").map(x=>x.trim()).filter(x=>SK.some(s=>s.name===x)));if(!fIds.size)fIds=null}
  if(u.get("q")&&!fIds){$("#q").value=u.get("q")}
+ if(u.get("cat")&&!fIds){setTimeout(()=>setCat(u.get("cat")),60)}
  render();
  if(fIds&&fIds.size===1)setTimeout(()=>openPanel([...fIds][0]),50)}
 {const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^skill=(.+)$/);if(m)setTimeout(()=>openPanel(m[1]),50);const q=h.match(/^q=(.+)$/);if(q){$("#q").value=q[1];renderGrid()}}
@@ -256,6 +278,8 @@ cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag[0]
 const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
 cv.addEventListener("pointerup",e=>{drag=null;if(moved>6)return;const b=cv.getBoundingClientRect();pt.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(pt,cam);const hit=ray.intersectObjects(towers)[0];if(hit)window.setCat(hit.object.userData.c);else if(window.__fCat())window.setCat(window.__fCat())});
 window.highlight=c=>towers.forEach(t=>{const on=!c||t.userData.c===c;t.material.opacity=on?1:.25;t.material.transparent=!on;t.material.emissive.setHex(c&&t.userData.c===c?0x333333:0);t.userData.label.material.opacity=on?1:.35});
+window.highlight(window.__fCat());
+window.__towerScreen=c=>{const t=towers.find(x=>x.userData.c===c);if(!t)return null;place();const v=t.position.clone();v.y+=t.userData.h*0.42;v.project(cam);const b=cv.getBoundingClientRect();return {x:b.left+(v.x+1)/2*b.width,y:b.top+(1-v.y)/2*b.height}};
 (function loop(){if(auto)rotY+=.0025;place();r.render(sc,cam);requestAnimationFrame(loop)})();
 </script>
 <script>window.__SK=SK;window.__COLORS=COLORS;window.setCat=setCat;window.__fCat=()=>fCat;</script>
