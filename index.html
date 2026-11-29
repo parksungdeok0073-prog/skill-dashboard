@@ -121,7 +121,7 @@ const SYN = {
 const ST = ["사용 중","점검 필요","보관"];
 const KEY = "skillDash.v1";
 let state = load();
-let fCat = null, fMode = null, fHost = null;
+let fCat = null, fMode = null, fHost = null, fIds = null;
 
 function load(){try{return Object.assign({fav:{},status:{},memo:{},copies:{},total:0},JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){return {fav:{},status:{},memo:{},copies:{},total:0}}}
 function save(){state.updated=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state));renderStats()}
@@ -144,9 +144,9 @@ function score(s,q){
 function filtered(){
  const q=$("#q").value.trim();
  return SK.map(s=>[s,score(s,q)]).filter(([s,sc])=>sc>0
-  &&(!fCat||s.category===fCat)&&(!fHost||(s.hosts||[]).includes(fHost))
+  &&(!fIds||fIds.has(s.name))&&(!fCat||s.category===fCat)&&(!fHost||(s.hosts||[]).includes(fHost))
   &&(!fMode||(fMode==="fav"?state.fav[s.name]:fMode==="copied"?state.copies[s.name]:state.status[s.name]===fMode)))
-  .sort((a,b)=>b[1]-a[1]||(state.fav[b[0].name]?1:0)-(state.fav[a[0].name]?1:0)||a[0].name.localeCompare(b[0].name)).map(x=>x[0])}
+  .sort((a,b)=>(fIds?[...fIds].indexOf(a[0].name)-[...fIds].indexOf(b[0].name):0)||b[1]-a[1]||(state.fav[b[0].name]?1:0)-(state.fav[a[0].name]?1:0)||a[0].name.localeCompare(b[0].name)).map(x=>x[0])}
 
 function renderStats(){
  const n=k=>Object.values(state.status).filter(v=>v===k).length;
@@ -165,7 +165,7 @@ function setCat(c){fCat=(fCat===c)?null:c;render();if(window.highlight)highlight
 
 function renderGrid(){
  const list=filtered();
- $("#count").textContent=`${list.length}개 표시`+(fCat?` · ${fCat}`:"")+($("#q").value?` · "${$("#q").value}" 검색`:"");
+ $("#count").innerHTML=(fIds?`<span class="tag" style="background:#1d3a7a;color:#fff">🔎 작업 추천 스킬 ${fIds.size}개</span> <button onclick="clearIds()" style="padding:3px 8px;font-size:12px">전체 보기</button> `:"")+esc(`${list.length}개 표시`+(fCat?` · ${fCat}`:"")+($("#q").value?` · "${$("#q").value}" 검색`:""));
  $("#grid").innerHTML=list.map(s=>{const st=state.status[s.name];return `<div class="card" data-n="${esc(s.name)}">
   <button class="star ${state.fav[s.name]?"on":""}" data-f="${esc(s.name)}" title="즐겨찾기">★</button>
   <h3>${esc(s.name)}</h3><p>${esc(s.desc_ko||s.description)}</p>
@@ -210,6 +210,12 @@ $("#q").addEventListener("input",()=>renderGrid());
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closePanel()});
 $("#gen").textContent=`기준 ${DATA.generated||""} · 스킬 ${SK.length}개`;
 render();
+function clearIds(){fIds=null;history.replaceState(null,"",location.pathname);render()}
+{const u=new URLSearchParams(location.search);
+ if(u.get("ids")){fIds=new Set(u.get("ids").split(",").map(x=>x.trim()).filter(x=>SK.some(s=>s.name===x)));if(!fIds.size)fIds=null}
+ if(u.get("q")&&!fIds){$("#q").value=u.get("q")}
+ render();
+ if(fIds&&fIds.size===1)setTimeout(()=>openPanel([...fIds][0]),50)}
 {const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^skill=(.+)$/);if(m)setTimeout(()=>openPanel(m[1]),50);const q=h.match(/^q=(.+)$/);if(q){$("#q").value=q[1];renderGrid()}}
 
 function fallbackMap(){
